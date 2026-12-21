@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="https://flaticon.com" />
+  <title>Hot Wheels Tracker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 14px; }
+    .container { max-width: 500px; margin: auto; }
+    h1 { font-size: 1.3rem; margin: 0 0 12px 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    input, select, button { padding: 10px; border-radius: 8px; border: none; font-size: 0.95rem; }
+    input { flex: 1; min-width: 120px; background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+    select { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+    button { background: #ef4444; color: white; font-weight: bold; cursor: pointer; width: 100%; }
+    button:active { opacity: 0.85; }
+    .card { background: #1e293b; padding: 14px; border-radius: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .info { flex: 1; min-width: 0; }
+    .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .badge { font-size: 0.7rem; padding: 2px 7px; border-radius: 99px; font-weight: bold; }
+    .new { background: #22c55e; color: #052e16; }
+    .store { color: #94a3b8; font-size: 0.85rem; margin-top: 4px; }
+    .price { font-size: 1.05rem; font-weight: bold; color: #38bdf8; white-space: nowrap; }
+    #status { font-size: 0.85rem; color: #38bdf8; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏎️ Hot Wheels Drop Tracker</h1>
+    
+    <div class="controls">
+      <input type="text" id="pincode" placeholder="Pincode" value="421204" />
+      <select id="storeFilter" onchange="renderList()">
+        <option value="ALL">All Apps</option>
+        <option value="Blinkit">Blinkit</option>
+        <option value="Instamart">Instamart</option>
+        <option value="Zepto">Zepto</option>
+        <option value="BigBasket">BigBasket</option>
+      </select>
+      <input type="text" id="topicBox" placeholder="Your secret ntfy topic" value="hw_ni8fury_99" style="flex-basis: 100%;" />
+      <input type="text" id="searchBox" placeholder="Filter car name (e.g. Skyline, RX-7)..." oninput="renderList()" style="flex-basis: 100%;" />
+      <button onclick="simulateNewDrop()">+ Simulate Drop & Send Push Alert</button>
+    </div>
+
+    <div id="status">Showing listings for Pincode 421204</div>
+    <div id="listings"></div>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js");
+    }
+
+    const mockDrops = [
+      { name: "Mazda RX-7 (FC3S)", store: "Blinkit", price: 179, isNew: true },
+      { name: "The Dark Knight Batmobile", store: "Zepto", price: 179, isNew: true },
+      { name: "Toyota AE86 Sprinter Trueno", store: "Instamart", price: 167, isNew: false },
+      { name: "'88 Mitsubishi Starion", store: "BigBasket", price: 179, isNew: false }
+    ];
+
+    function renderList() {
+      const selectedStore = document.getElementById("storeFilter").value;
+      const searchText = document.getElementById("searchBox").value.toLowerCase();
+      const pincode = document.getElementById("pincode").value;
+      const container = document.getElementById("listings");
+      
+      document.getElementById("status").innerText = `Showing listings for Pincode ${pincode || "---"}`;
+      container.innerHTML = "";
+
+      const filtered = mockDrops.filter(item => {
+        const matchesStore = selectedStore === "ALL" || item.store === selectedStore;
+        const matchesSearch = item.name.toLowerCase().includes(searchText);
+        return matchesStore && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="color:#94a3b8; text-align:center; padding:20px;">No cars match your filter.</div>`;
+        return;
+      }
+
+      filtered.forEach(item => {
+        container.innerHTML += `
+          <div class="card">
+            <div class="info">
+              <div class="title-row">
+                <strong>${item.name}</strong>
+                ${item.isNew ? '<span class="badge new">NEW</span>' : ''}
+              </div>
+              <div class="store">Available on ${item.store}</div>
+            </div>
+            <div class="price">₹${item.price}</div>
+          </div>
+        `;
+      });
+    }
+
+    async function sendPushNotification(title, message) {
+      const topic = document.getElementById("topicBox").value.trim();
+      if (!topic) return;
+
+      try {
+        await fetch(`https://ntfy.sh{topic}`, {
+          method: "POST",
+          headers: { "Title": title, "Priority": "high", "Tags": "racing_car" },
+          body: message
+        });
+      } catch (err) {
+        console.log("Push error:", err);
+      }
+    }
+
+    function simulateNewDrop() {
+      const pincode = document.getElementById("pincode").value || "421204";
+      const newCar = {
+        name: "Nissan Skyline GT-R (BNR34)",
+        store: "Blinkit",
+        price: 179,
+        isNew: true
+      };
+      mockDrops.unshift(newCar);
+      renderList();
+      sendPushNotification(
+        `New Hot Wheels (${pincode})!`,
+        `${newCar.name} is live on ${newCar.store} for ₹${newCar.price}`
+      );
+    }
+
+    renderList();
+  </script>
+</body>
+</html>
