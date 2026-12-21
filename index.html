@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon.png" />
+  <link id="manifestLink" rel="manifest" />
   <title>Hot Wheels Tracker</title>
   <style>
     * { box-sizing: border-box; }
@@ -53,9 +52,37 @@
   </div>
 
   <script>
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js");
-    }
+    // 1. Auto-generate a true 512x512 square PNG icon & manifest for Chrome PWA Install
+    (function setupPWA() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.font = "bold 180px sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("HW", 256, 265);
+      const pngDataUrl = canvas.toDataURL("image/png");
+
+      const manifest = {
+        name: "Hot Wheels Drop Tracker",
+        short_name: "HW Tracker",
+        start_url: location.href,
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [{ src: pngDataUrl, sizes: "512x512", type: "image/png" }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+      document.getElementById("manifestLink").href = URL.createObjectURL(blob);
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js");
+      }
+    })();
 
     const mockDrops = [
       { name: "Mazda RX-7 (FC3S)", store: "Blinkit", price: 179, isNew: true },
@@ -118,18 +145,14 @@
       const endpoint = "https://" + "ntfy.sh/" + topic;
 
       try {
-        const res = await fetch(endpoint, {
+        await fetch(endpoint, {
           method: "POST",
-          headers: { "Title": title, "Priority": "high" },
-          body: message
+          mode: "no-cors",
+          body: `${title}: ${message}`
         });
-        if (res.ok) {
-          showLog(`✅ Push sent to topic "${topic}"!`, false);
-        } else {
-          showLog(`❌ ntfy error: ${res.status}`, true);
-        }
+        showLog(`✅ Push triggered for topic "${topic}"! Check your ntfy app.`, false);
       } catch (err) {
-        showLog(`❌ Network error: ${err.message}`, true);
+        showLog(`❌ Blocked by browser/network: ${err.message}`, true);
       }
     }
 
