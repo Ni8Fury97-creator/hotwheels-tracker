@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="https://flaticon.com" />
   <title>Hot Wheels Tracker</title>
   <style>
     * { box-sizing: border-box; }
@@ -26,6 +25,7 @@
     .store { color: #94a3b8; font-size: 0.85rem; margin-top: 4px; }
     .price { font-size: 1.05rem; font-weight: bold; color: #38bdf8; white-space: nowrap; }
     #status { font-size: 0.85rem; color: #38bdf8; margin-bottom: 10px; }
+    #alertLog { font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; display: none; }
   </style>
 </head>
 <body>
@@ -46,6 +46,7 @@
       <button onclick="simulateNewDrop()">+ Simulate Drop & Send Push Alert</button>
     </div>
 
+    <div id="alertLog"></div>
     <div id="status">Showing listings for Pincode 421204</div>
     <div id="listings"></div>
   </div>
@@ -61,6 +62,14 @@
       { name: "Toyota AE86 Sprinter Trueno", store: "Instamart", price: 167, isNew: false },
       { name: "'88 Mitsubishi Starion", store: "BigBasket", price: 179, isNew: false }
     ];
+
+    function showLog(text, isError) {
+      const log = document.getElementById("alertLog");
+      log.style.display = "block";
+      log.style.background = isError ? "#7f1d1d" : "#14532d";
+      log.style.color = "#f8fafc";
+      log.innerText = text;
+    }
 
     function renderList() {
       const selectedStore = document.getElementById("storeFilter").value;
@@ -100,16 +109,24 @@
 
     async function sendPushNotification(title, message) {
       const topic = document.getElementById("topicBox").value.trim();
-      if (!topic) return;
+      if (!topic) {
+        showLog("⚠️ Enter your ntfy topic name first!", true);
+        return;
+      }
 
       try {
-        await fetch(`https://ntfy.sh{topic}`, {
+        const res = await fetch(`https://ntfy.sh{topic}`, {
           method: "POST",
-          headers: { "Title": title, "Priority": "high", "Tags": "racing_car" },
+          headers: { "Title": title, "Priority": "high" },
           body: message
         });
+        if (res.ok) {
+          showLog(`✅ Push sent to topic "${topic}"!`, false);
+        } else {
+          showLog(`❌ ntfy error: ${res.status}`, true);
+        }
       } catch (err) {
-        console.log("Push error:", err);
+        showLog(`❌ Blocked or offline: ${err.message}`, true);
       }
     }
 
