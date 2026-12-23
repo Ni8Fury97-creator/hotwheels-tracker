@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
-  <link id="manifestLink" rel="manifest" />
+  <link rel="manifest" href="manifest.json" />
   <title>Hot Wheels Tracker</title>
   <style>
     * { box-sizing: border-box; }
@@ -15,7 +15,7 @@
     input, select, button { padding: 10px; border-radius: 8px; border: none; font-size: 0.95rem; }
     input { flex: 1; min-width: 120px; background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
     select { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
-    button { background: #ef4444; color: white; font-weight: bold; cursor: pointer; width: 100%; }
+    button { background: #2563eb; color: white; font-weight: bold; cursor: pointer; width: 100%; }
     button:active { opacity: 0.85; }
     .card { background: #1e293b; padding: 14px; border-radius: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .info { flex: 1; min-width: 0; }
@@ -24,16 +24,15 @@
     .new { background: #22c55e; color: #052e16; }
     .store { color: #94a3b8; font-size: 0.85rem; margin-top: 4px; }
     .price { font-size: 1.05rem; font-weight: bold; color: #38bdf8; white-space: nowrap; }
-    #status { font-size: 0.85rem; color: #38bdf8; margin-bottom: 10px; }
-    #alertLog { font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; display: none; }
+    #status { font-size: 0.82rem; color: #38bdf8; margin-bottom: 10px; line-height: 1.4; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🏎️ Hot Wheels Drop Tracker</h1>
+    <h1>🏎️ Hot Wheels Live Tracker</h1>
     
     <div class="controls">
-      <input type="text" id="pincode" placeholder="Pincode" value="421204" />
+      <input type="text" id="pincode" value="421204" readonly />
       <select id="storeFilter" onchange="renderList()">
         <option value="ALL">All Apps</option>
         <option value="Blinkit">Blinkit</option>
@@ -41,81 +40,47 @@
         <option value="Zepto">Zepto</option>
         <option value="BigBasket">BigBasket</option>
       </select>
-      <input type="text" id="topicBox" placeholder="Your secret ntfy topic" value="hw_ni8fury_99" style="flex-basis: 100%;" />
       <input type="text" id="searchBox" placeholder="Filter car name (e.g. Skyline, RX-7)..." oninput="renderList()" style="flex-basis: 100%;" />
-      <button onclick="simulateNewDrop()">+ Simulate Drop & Send Push Alert</button>
+      <button onclick="loadLiveDrops()">🔄 Refresh Live Listings</button>
     </div>
 
-    <div id="alertLog"></div>
-    <div id="status">Showing listings for Pincode 421204</div>
+    <div id="status">Loading live stock for 421204...</div>
     <div id="listings"></div>
   </div>
 
   <script>
-    // 1. Auto-generate a true 512x512 square PNG icon & manifest for Chrome PWA Install
-    (function setupPWA() {
-      const canvas = document.createElement("canvas");
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#ef4444";
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.font = "bold 180px sans-serif";
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("HW", 256, 265);
-      const pngDataUrl = canvas.toDataURL("image/png");
+    let liveDrops = [];
+    let lastUpdated = "Checking...";
 
-      const manifest = {
-        name: "Hot Wheels Drop Tracker",
-        short_name: "HW Tracker",
-        start_url: location.href,
-        display: "standalone",
-        background_color: "#0f172a",
-        theme_color: "#0f172a",
-        icons: [{ src: pngDataUrl, sizes: "512x512", type: "image/png" }]
-      };
-      const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
-      document.getElementById("manifestLink").href = URL.createObjectURL(blob);
-
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("sw.js");
+    async function loadLiveDrops() {
+      document.getElementById("status").innerText = "Fetching latest scan...";
+      try {
+        const res = await fetch("drops.json?t=" + Date.now());
+        const data = await res.json();
+        liveDrops = data.items || [];
+        lastUpdated = data.updated_at || "Unknown";
+        renderList();
+      } catch (err) {
+        document.getElementById("status").innerText = "Could not load drops.json yet.";
       }
-    })();
-
-    const mockDrops = [
-      { name: "Mazda RX-7 (FC3S)", store: "Blinkit", price: 179, isNew: true },
-      { name: "The Dark Knight Batmobile", store: "Zepto", price: 179, isNew: true },
-      { name: "Toyota AE86 Sprinter Trueno", store: "Instamart", price: 167, isNew: false },
-      { name: "'88 Mitsubishi Starion", store: "BigBasket", price: 179, isNew: false }
-    ];
-
-    function showLog(text, isError) {
-      const log = document.getElementById("alertLog");
-      log.style.display = "block";
-      log.style.background = isError ? "#7f1d1d" : "#14532d";
-      log.style.color = "#f8fafc";
-      log.innerText = text;
     }
 
     function renderList() {
       const selectedStore = document.getElementById("storeFilter").value;
       const searchText = document.getElementById("searchBox").value.toLowerCase();
-      const pincode = document.getElementById("pincode").value;
       const container = document.getElementById("listings");
       
-      document.getElementById("status").innerText = `Showing listings for Pincode ${pincode || "---"}`;
+      document.getElementById("status").innerText = `Pincode 421204 • Last scan: ${lastUpdated} (${liveDrops.length} found)`;
       container.innerHTML = "";
 
-      const filtered = mockDrops.filter(item => {
+      const filtered = liveDrops.filter(item => {
         const matchesStore = selectedStore === "ALL" || item.store === selectedStore;
         const matchesSearch = item.name.toLowerCase().includes(searchText);
         return matchesStore && matchesSearch;
       });
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div style="color:#94a3b8; text-align:center; padding:20px;">No cars match your filter.</div>`;
+        container.innerHTML = `<div style="color:#94a3b8; text-align:center; padding:24px;">No in-stock Hot Wheels found in this scan (or waiting for first Action run).</div>`;
         return;
       }
 
@@ -127,7 +92,7 @@
                 <strong>${item.name}</strong>
                 ${item.isNew ? '<span class="badge new">NEW</span>' : ''}
               </div>
-              <div class="store">Available on ${item.store}</div>
+              <div class="store">In stock on ${item.store}</div>
             </div>
             <div class="price">₹${item.price}</div>
           </div>
@@ -135,44 +100,7 @@
       });
     }
 
-    async function sendPushNotification(title, message) {
-      const topic = document.getElementById("topicBox").value.trim();
-      if (!topic) {
-        showLog("⚠️ Enter your ntfy topic name first!", true);
-        return;
-      }
-
-      const endpoint = "https://" + "ntfy.sh/" + topic;
-
-      try {
-        await fetch(endpoint, {
-          method: "POST",
-          mode: "no-cors",
-          body: `${title}: ${message}`
-        });
-        showLog(`✅ Push triggered for topic "${topic}"! Check your ntfy app.`, false);
-      } catch (err) {
-        showLog(`❌ Blocked by browser/network: ${err.message}`, true);
-      }
-    }
-
-    function simulateNewDrop() {
-      const pincode = document.getElementById("pincode").value || "421204";
-      const newCar = {
-        name: "Nissan Skyline GT-R (BNR34)",
-        store: "Blinkit",
-        price: 179,
-        isNew: true
-      };
-      mockDrops.unshift(newCar);
-      renderList();
-      sendPushNotification(
-        `New Hot Wheels (${pincode})!`,
-        `${newCar.name} is live on ${newCar.store} for ₹${newCar.price}`
-      );
-    }
-
-    renderList();
+    loadLiveDrops();
   </script>
 </body>
 </html>
